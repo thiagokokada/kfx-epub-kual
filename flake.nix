@@ -16,7 +16,18 @@
       };
       python = targetPkgs.python311;
       lxml = targetPkgs.python311Packages.lxml;
-      pillow = targetPkgs.python311Packages.pillow;
+      # KFX conversion only uses Pillow for the embedded JPEG/PNG resources.
+      # Avoid Pillow's optional display, colour-management, AVIF, TIFF, WebP,
+      # JPEG-2000, and image-quantisation stacks; in particular this removes
+      # the otherwise unused X11/libxcb dependency chain.
+      pillow = targetPkgs.python311Packages.pillow.overridePythonAttrs (_: {
+        buildInputs = [ targetPkgs.libjpeg targetPkgs.zlib ];
+        preConfigure = ''
+          substituteInPlace setup.py \
+            --replace-fail 'ZLIB_ROOT = None' \
+            'ZLIB_ROOT = ("${targetPkgs.zlib}/lib", "${targetPkgs.zlib.dev}/include")'
+        '';
+      });
       pythonLib = "lib/python3.11";
       sitePackages = "${pythonLib}/site-packages";
       runtimeClosure = hostPkgs.closureInfo {
@@ -33,6 +44,21 @@
         # sitecustomize/sysconfig files, but make the copied tree writable so
         # its site-packages directory can receive our bundled modules.
         chmod -R u+w $out/${pythonLib}
+        # Remove unused Python dependencies to reduce package size.
+        rm -rf \
+          $out/${pythonLib}/ensurepip \
+          $out/${pythonLib}/idlelib \
+          $out/${pythonLib}/lib2to3 \
+          $out/${pythonLib}/pydoc_data \
+          $out/${pythonLib}/test \
+          $out/${pythonLib}/tkinter \
+          $out/${pythonLib}/turtledemo \
+          $out/${pythonLib}/venv
+        find $out/${pythonLib} -type d -name __pycache__ -prune -exec rm -rf {} +
+        rm -f \
+          $out/${pythonLib}/lib-dynload/_curses*.so \
+          $out/${pythonLib}/lib-dynload/_test*.so \
+          $out/${pythonLib}/lib-dynload/_tkinter*.so
         cp -a ${lxml}/${sitePackages}/lxml $out/${sitePackages}/
         cp -a ${pillow}/${sitePackages}/PIL $out/${sitePackages}/
 

@@ -1,11 +1,19 @@
 PYTHON ?= python3
 EXTENSION := extension/kfx-epub
+VERSION := $(shell tr -d '\n' < VERSION)
+RELEASE_VERSION := $(VERSION)-kindlehf
+DIST_VERSIONED := dist/kfx-epub-kual-$(RELEASE_VERSION).zip
+# Keep a stable filename for deployment scripts and users who do not care
+# about versioned artifacts.
 DIST := dist/kfx-epub-kual.zip
 KINDLE_HOST ?=
 KINDLE_EXTENSION_DIR ?= /mnt/us/extensions/kfx-epub
 KINDLE_ARCHIVE ?= /mnt/us/kfx-epub-kual.zip
 
-.PHONY: test release deploy clean
+.PHONY: test version release deploy clean
+
+version:
+	@printf '%s\n' '$(RELEASE_VERSION)'
 
 test:
 	nix --extra-experimental-features 'nix-command flakes' develop -c sh -c \
@@ -14,8 +22,9 @@ test:
 release:
 	nix --extra-experimental-features 'nix-command flakes' build .#kfx-epub
 	mkdir -p dist
-	rm -f $(DIST)
-	cp result/kfx-epub-kual.zip $(DIST)
+	rm -f $(DIST_VERSIONED) $(DIST)
+	cp result/kfx-epub-kual-$(VERSION).zip $(DIST_VERSIONED)
+	cp $(DIST_VERSIONED) $(DIST)
 
 # Deploy only this extension.  The archive is verified before the installed
 # directory is replaced, then removed from the Kindle USB storage.

@@ -2,7 +2,7 @@
 <extension>
   <information>
     <name>KFX to EPUB</name>
-    <version>0.1.0</version>
+    <version>@VERSION@</version>
     <author>kfx-epub-converter contributors</author>
     <id>kfx-epub</id>
   </information>

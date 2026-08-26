@@ -35,6 +35,14 @@ host specified by `KINDLE_HOST`, for example `make deploy
 KINDLE_HOST=root@kindle.local`. Deployment verifies the archive, then replaces
 only `/mnt/us/extensions/kfx-epub/`.
 
+## Releases
+
+`VERSION` is the single source of truth for the extension and archive version.
+For a release, update it using [semantic versioning](https://semver.org/), run
+`make test`, commit the change, tag that commit as `v<version>`, then run
+`make release`. This produces both `dist/kfx-epub-kual-<version>.zip` and the
+stable `dist/kfx-epub-kual.zip` used by `make deploy`.
+
 The device runtime is intentionally self-contained: `bin/kfx-epub.sh` invokes
 only `runtime/bin/python3`, never `python` from the Kindle environment. The Nix
 flake uses an ARMv7 musl runtime and bundles its loader and shared libraries

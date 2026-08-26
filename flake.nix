@@ -30,6 +30,7 @@
       });
       pythonLib = "lib/python3.11";
       sitePackages = "${pythonLib}/site-packages";
+      version = hostPkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION);
       runtimeClosure = hostPkgs.closureInfo {
         rootPaths = [ python lxml pillow ];
       };
@@ -83,7 +84,7 @@
 
         kfx-epub = hostPkgs.stdenvNoCC.mkDerivation {
         pname = "kfx-epub-kual";
-        version = "0.1.0";
+        inherit version;
         src = self;
         nativeBuildInputs = [ hostPkgs.python3 hostPkgs.zip ];
         # The repository Makefile's default target enters a development shell;
@@ -93,11 +94,12 @@
           extension=$TMPDIR/extensions/kfx-epub
           mkdir -p "$extension"
           cp -a extension/kfx-epub/. "$extension/"
+          substituteInPlace "$extension/config.xml" --replace-fail '@VERSION@' '${version}'
           chmod 0755 "$extension/bin/kfx-epub.sh"
           rm -rf "$extension/runtime"
           cp -a ${self.packages.${system}.kfx-epub-runtime} "$extension/runtime"
           mkdir -p $out
-          ${hostPkgs.python3}/bin/python3 scripts/make_release.py "$extension" "$out/kfx-epub-kual.zip"
+          ${hostPkgs.python3}/bin/python3 scripts/make_release.py "$extension" "$out/kfx-epub-kual-${version}.zip"
         '';
       };
 

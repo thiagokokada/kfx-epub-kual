@@ -5,24 +5,56 @@ DeDRM Tools into EPUB 2 files that KOReader can open.
 
 ## Install and use
 
-1. Build a release archive with `make release`. Nix cross-compiles and embeds
-   the complete Kindle ARM musl runtime; no preinstalled MobileRead package is
-   used.
-2. Extract the archive at the root of the Kindle USB drive, so its files end up
-   in `/mnt/us/extensions/kfx-epub/`.
-3. Copy DRM-free KFX-ZIP files to `/mnt/us/dedrm/`, the default DeDRM Tools
-   output folder.
-4. In KUAL choose **KFX to EPUB → Convert all KFX files**, or open
-   **Books → Refresh book list**, then reopen KUAL and select one title. The
-   Books list contains every KFX-ZIP file in the source folder; a title with
-   an existing EPUB is safely skipped.
+### Before you start
 
-Existing EPUBs are never overwritten. The extension writes its log to
-`/mnt/us/extensions/kfx-epub/data/kfx-epub.log`.
+This extension needs a Kindle that already has **KUAL** installed and working.
+KUAL is used to start the conversion; this download does not install KUAL or
+jailbreak a Kindle. You will also need a USB cable and DRM-free `.kfx-zip`
+books (for example, files already created by DeDRM Tools). This tool cannot
+remove DRM.
 
-While conversion is running, the extension displays the current file and its
-final converted/skipped/failed summary on the Kindle screen via FBInk. The
-same latest message is saved in `/mnt/us/extensions/kfx-epub/data/status.txt`.
+### Install from a release
+
+1. On a computer, open the project's [Releases
+   page](https://github.com/thiagokokada/kfx-epub-kual/releases) and download
+   the newest `kfx-epub-kual-…-kindlehf.zip` file. Do not download the **Source
+   code** ZIP files.
+2. Connect the Kindle to the computer with USB. Open the Kindle drive when it
+   appears in Finder or File Explorer.
+3. Open the downloaded ZIP file and copy its `extensions` folder into the top
+   level of the Kindle drive. If asked to merge or replace files, allow it.
+   When finished, the Kindle drive should contain `extensions/kfx-epub/` — not
+   `kfx-epub-kual-…/extensions/kfx-epub/`.
+4. Eject the Kindle safely, unplug the USB cable, and open KUAL. You should see
+   **KFX to EPUB** in its menu.
+
+To update, repeat these steps with the newest release ZIP. Your converted books
+are left untouched.
+
+### Convert books
+
+1. Connect the Kindle by USB again. At the top level of the Kindle drive,
+   create a folder named `dedrm` if it is not already there.
+2. Copy your DRM-free `.kfx-zip` files into that `dedrm` folder, then safely
+   eject and unplug the Kindle.
+3. In KUAL, choose **KFX to EPUB → Convert all KFX files**.
+4. Wait for the completion message on the Kindle. The EPUB is saved beside its
+   source file, in the `dedrm` folder. KOReader can open the resulting EPUB.
+
+To convert just one listed book, choose **KFX to EPUB → Books → Refresh book
+list**, reopen KUAL, then select that book from **Books**. Files that already
+have an EPUB are skipped, so existing EPUBs are never overwritten.
+
+### If something does not work
+
+- If **KFX to EPUB** is missing from KUAL, reconnect by USB and check that the
+  folder is exactly `extensions/kfx-epub/` on the Kindle drive. Reinstall the
+  release ZIP if necessary.
+- Check that the input file ends in `.kfx-zip` and is in the Kindle's `dedrm`
+  folder.
+- The last progress or error message is saved in
+  `extensions/kfx-epub/data/status.txt`; a more detailed log is in
+  `extensions/kfx-epub/data/kfx-epub.log`.
 
 ## Development
 

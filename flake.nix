@@ -1,0 +1,87 @@
+{
+  description = "Self-contained ARMv7 KFX-ZIP to EPUB KUAL extension";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+
+  outputs = { self, nixpkgs }:
+    let
+      system = "x86_64-linux";
+      hostPkgs = import nixpkgs { inherit system; };
+      # A musl-linked runtime is self-contained once its loader and shared
+      # libraries are shipped alongside it.  Do not use pkgsStatic here:
+      # CPython's extension loader needs dlopen() for lxml and Pillow.
+      targetPkgs = import nixpkgs {
+        localSystem = system;
+        crossSystem = { config = "armv7l-unknown-linux-musleabihf"; };
+      };
+      python = targetPkgs.python311;
+      lxml = targetPkgs.python311Packages.lxml;
+      pillow = targetPkgs.python311Packages.pillow;
+      pythonLib = "lib/python3.11";
+      sitePackages = "${pythonLib}/site-packages";
+      runtimeClosure = hostPkgs.closureInfo {
+        rootPaths = [ python lxml pillow ];
+      };
+    in {
+      packages.${system} = {
+      kfx-epub-runtime = hostPkgs.runCommand "kfx-epub-runtime-armv7" {
+      } ''
+        mkdir -p $out/bin $out/lib/python3.11
+        cp ${python}/bin/python3.11 $out/bin/python3
+        cp -a ${python}/${pythonLib}/. $out/lib/python3.11/
+        # cp -a preserves Nix store permissions.  Keep Python's generated
+        # sitecustomize/sysconfig files, but make the copied tree writable so
+        # its site-packages directory can receive our bundled modules.
+        chmod -R u+w $out/${pythonLib}
+        cp -a ${lxml}/${sitePackages}/lxml $out/${sitePackages}/
+        cp -a ${pillow}/${sitePackages}/PIL $out/${sitePackages}/
+
+        # Keep every target shared object required by CPython, lxml, and
+        # Pillow in one private directory.  The patched absolute paths are
+        # correct for the KUAL installation location, independent of the
+        # Kindle's system libc and Python installation.
+        while IFS= read -r library; do
+          if [ -L "$library" ]; then
+            ln -sf "$(readlink "$library")" "$out/lib/$(basename "$library")"
+          else
+            cp -f --no-preserve=mode "$library" $out/lib/
+          fi
+        done < <(find $(cat ${runtimeClosure}/store-paths) \
+          \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \) | sort -u)
+
+        # musl's dynamic linker is the libc binary; Nix provides the usual
+        # ld-musl-armhf.so.1 name as a symlink, which the file-only copy above
+        # may omit on some Nixpkgs revisions.
+        test -e $out/lib/ld-musl-armhf.so.1 || ln -s libc.so $out/lib/ld-musl-armhf.so.1
+      '';
+
+        kfx-epub = hostPkgs.stdenvNoCC.mkDerivation {
+        pname = "kfx-epub-kual";
+        version = "0.1.0";
+        src = self;
+        nativeBuildInputs = [ hostPkgs.python3 hostPkgs.zip ];
+        # The repository Makefile's default target enters a development shell;
+        # it is not the build phase for this archive derivation.
+        buildPhase = ":";
+        installPhase = ''
+          extension=$TMPDIR/extensions/kfx-epub
+          mkdir -p "$extension"
+          cp -a extension/kfx-epub/. "$extension/"
+          chmod 0755 "$extension/bin/kfx-epub.sh"
+          rm -rf "$extension/runtime"
+          cp -a ${self.packages.${system}.kfx-epub-runtime} "$extension/runtime"
+          mkdir -p $out
+          ${hostPkgs.python3}/bin/python3 scripts/make_release.py "$extension" "$out/kfx-epub-kual.zip"
+        '';
+      };
+
+        default = self.packages.${system}.kfx-epub;
+      };
+
+      devShells.${system}.default = hostPkgs.mkShell {
+        packages = [
+          (hostPkgs.python311.withPackages (ps: [ ps.lxml ps.pillow ]))
+        ];
+      };
+    };
+}

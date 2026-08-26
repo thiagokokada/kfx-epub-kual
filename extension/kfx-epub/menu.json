@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "name": "KFX to EPUB",
+      "priority": 20,
+      "items": [
+        {
+          "name": "Convert KFX files",
+          "priority": 1,
+          "action": "./bin/kfx-epub.sh",
+          "params": "convert",
+          "exitmenu": false,
+          "refresh": false,
+          "internal": "status Converting KFX books to EPUB . . ."
+        }
+      ]
+    }
+  ]
+}

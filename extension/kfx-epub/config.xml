@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension>
+  <information>
+    <name>KFX to EPUB</name>
+    <version>0.1.0</version>
+    <author>kfx-epub-converter contributors</author>
+    <id>kfx-epub</id>
+  </information>
+  <menus>
+    <menu type="json" dynamic="true">menu.json</menu>
+  </menus>
+</extension>

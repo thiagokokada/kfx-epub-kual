@@ -1,0 +1,11 @@
+# Supplied KFX test books may be large and copyrighted.
+dedrm/
+
+# Nix and release build outputs.
+dist/
+result
+result-*
+
+# Local Python artifacts.
+__pycache__/
+*.py[cod]

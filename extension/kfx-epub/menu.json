@@ -5,11 +5,24 @@
       "priority": 20,
       "items": [
         {
-          "name": "Convert KFX files",
+          "name": "Convert all KFX files",
           "priority": 1,
           "action": "./bin/kfx-epub.sh",
           "params": "convert",
           "exitmenu": true
+        },
+        {
+          "name": "Books",
+          "priority": 2,
+          "items": [
+            {
+              "name": "Refresh book list",
+              "priority": 1,
+              "action": "./bin/kfx-epub.sh",
+              "params": "refresh-menu",
+              "exitmenu": true
+            }
+          ]
         }
       ]
     }

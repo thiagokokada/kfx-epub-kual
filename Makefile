@@ -29,6 +29,7 @@ deploy: release
 		test -x "$$stage/extensions/kfx-epub/bin/kfx-epub.sh"; \
 		rm -rf "$(KINDLE_EXTENSION_DIR)"; \
 		mv "$$stage/extensions/kfx-epub" "$(KINDLE_EXTENSION_DIR)"; \
+		"$(KINDLE_EXTENSION_DIR)/bin/kfx-epub.sh" refresh-menu; \
 		rm -rf "$$stage" "$(KINDLE_ARCHIVE)"'
 
 clean:

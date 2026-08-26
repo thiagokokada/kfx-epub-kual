@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import logging
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -72,18 +74,94 @@ def update_status(message: str) -> None:
             os.unlink(temporary)
 
 
-def kfx_zip_files(source_dir: Path) -> list[Path]:
+def kfx_zip_files(source_dir: Path, progress=None) -> list[Path]:
     if not source_dir.exists():
         return []
-    return sorted(
-        (path for path in source_dir.iterdir() if path.is_file() and path.name.lower().endswith(".kfx-zip")),
-        key=lambda path: path.name.casefold(),
-    )
+    entries = sorted(source_dir.iterdir(), key=lambda path: path.name.casefold())
+    files = []
+    for index, path in enumerate(entries, start=1):
+        if progress is not None:
+            progress(index, len(entries), path)
+        if path.is_file() and path.name.lower().endswith(".kfx-zip"):
+            files.append(path)
+    return files
 
 
 def output_for(source: Path) -> Path:
     # Strip only the final, case-insensitive .kfx-zip suffix.
     return source.with_name(source.name[: -len(".kfx-zip")] + ".epub")
+
+
+def book_menu_name(source: Path) -> str:
+    return source.name[: -len(".kfx-zip")]
+
+
+def write_book_menu(source_dir: Path, menu_path: Path) -> int:
+    """Write a KUAL menu whose Books submenu reflects the current source folder."""
+
+    def scan_progress(index: int, total: int, path: Path) -> None:
+        LOG.info("SCAN %d/%d %s", index, total, path.name)
+        if index == 1 or index == total or index % 10 == 0:
+            update_status(
+                f"Refreshing book list\nKFX to EPUB: Checking {index} of {total}\n"
+                f"{status_label(path.name)}"
+            )
+
+    update_status("Refreshing book list\nScanning /mnt/us/dedrm for KFX files...")
+    books = kfx_zip_files(source_dir, scan_progress)
+    book_items = [
+        {
+            "name": "Refresh book list",
+            "priority": 1,
+            "action": "./bin/kfx-epub.sh",
+            "params": "refresh-menu",
+            # KUAL Next refreshes a background action before the bundled
+            # Python can finish generating the menu.  Exit as DeDRM does;
+            # reopening KUAL then loads this completed dynamic menu.
+            "exitmenu": True,
+        }
+    ]
+    for priority, source in enumerate(books, start=2):
+        book_items.append(
+            {
+                "name": book_menu_name(source),
+                "priority": priority,
+                "action": "./bin/kfx-epub.sh",
+                "params": "convert-file --source-file " + shlex.quote(str(source)),
+                "exitmenu": True,
+            }
+        )
+
+    menu = {
+        "items": [
+            {
+                "name": "KFX to EPUB",
+                "priority": 20,
+                "items": [
+                    {
+                        "name": "Convert all KFX files",
+                        "priority": 1,
+                        "action": "./bin/kfx-epub.sh",
+                        "params": "convert",
+                        "exitmenu": True,
+                    },
+                    {"name": "Books", "priority": 2, "items": book_items},
+                ],
+            }
+        ]
+    }
+    menu_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".kfx-epub-menu.", dir=menu_path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as menu_file:
+            json.dump(menu, menu_file, ensure_ascii=False, indent=2)
+            menu_file.write("\n")
+        os.replace(temporary, menu_path)
+    except Exception:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(temporary)
+        raise
+    return len(books)
 
 
 def validate_kfx_zip(source: Path) -> None:
@@ -171,10 +249,30 @@ def run_lock(source_dir: Path):
         lock.unlink(missing_ok=True)
 
 
-def run(source_dir: Path) -> int:
+def run(source_dir: Path, source_file: Path | None = None) -> int:
     source_dir.mkdir(parents=True, exist_ok=True)
-    update_status("KFX to EPUB\nScanning /mnt/us/dedrm for KFX files...")
-    files = kfx_zip_files(source_dir)
+    if source_file is None:
+        update_status("KFX to EPUB\nScanning /mnt/us/dedrm for KFX files...")
+
+        def scan_progress(index: int, total: int, path: Path) -> None:
+            LOG.info("SCAN %d/%d %s", index, total, path.name)
+            # FBInk refreshes are deliberately less frequent than logging so
+            # a directory with many files remains quick to scan.
+            if index == 1 or index == total or index % 10 == 0:
+                update_status(
+                    f"Scanning source folder\nKFX to EPUB: Checking {index} of {total}\n"
+                    f"{status_label(path.name)}"
+                )
+
+        files = kfx_zip_files(source_dir, scan_progress)
+    else:
+        source_root = source_dir.resolve()
+        selected = source_file.resolve()
+        if selected.parent != source_root or not selected.name.lower().endswith(".kfx-zip"):
+            raise InputError("selected file must be a KFX-ZIP in the source folder")
+        if not selected.is_file():
+            raise InputError("selected KFX-ZIP no longer exists")
+        files = [selected]
     if not files:
         LOG.info("No .kfx-zip files in %s", source_dir)
         update_status(f"KFX to EPUB: no KFX-ZIP files in {source_dir}")
@@ -213,10 +311,12 @@ def run(source_dir: Path) -> int:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["convert"])
+    parser.add_argument("command", choices=["convert", "convert-file", "refresh-menu"])
     parser.add_argument("--source-dir", type=Path, required=True)
+    parser.add_argument("--source-file", type=Path)
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--status", type=Path)
+    parser.add_argument("--menu", type=Path)
     return parser.parse_args(argv)
 
 
@@ -226,8 +326,17 @@ def main(argv: list[str] | None = None) -> int:
     STATUS_PATH = args.status
     configure_logging(args.log)
     try:
-        return run(args.source_dir)
-    except RuntimeError as exc:
+        if args.command == "refresh-menu":
+            if args.menu is None:
+                raise RuntimeError("missing --menu for refresh-menu")
+            count = write_book_menu(args.source_dir, args.menu)
+            LOG.info("Refreshed book menu: %d KFX-ZIP file(s)", count)
+            update_status(f"Books list refreshed\n{count} KFX-ZIP file(s) found")
+            return 0
+        if args.command == "convert-file" and args.source_file is None:
+            raise RuntimeError("missing --source-file for convert-file")
+        return run(args.source_dir, args.source_file)
+    except (InputError, RuntimeError) as exc:
         LOG.error("FAILED: %s", exc)
         update_status(f"KFX to EPUB failed: {exc}")
         return 1

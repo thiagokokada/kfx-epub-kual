@@ -65,15 +65,36 @@ show_status() {
     fi
 }
 
+run_python() {
+    "$RUNTIME_DIR/lib/ld-musl-armhf.so.1" \
+        --library-path "$RUNTIME_DIR/lib" \
+        "$RUNTIME_DIR/bin/python3" "$APP_DIR/kfx_epub.py" \
+        --source-dir "$SOURCE_DIR" \
+        --log "$DATA_DIR/kfx-epub.log" \
+        --status "$STATUS_FILE" \
+        --menu "$EXTENSION_DIR/menu.json" \
+        "$@"
+}
+
+# This action exits KUAL before generating its menu, so it can safely show the
+# same FBInk progress feedback as a conversion.
+if [ "$1" = refresh-menu ]; then
+    # The bundled interpreter can take a noticeable moment to start on a
+    # Kindle. Show feedback before invoking it, just like conversion does.
+    printf '%s\n' 'Refreshing book list...' > "$STATUS_FILE"
+    show_status
+    if KFX_EPUB_FBINK="$FBINK_BIN" run_python "$@" >> "$DATA_DIR/kfx-epub.stdout.log" 2>&1; then
+        exit_code=0
+    else
+        exit_code=$?
+    fi
+    show_status
+    exit "$exit_code"
+fi
+
 printf '%s\n' 'KFX to EPUB: starting...' > "$STATUS_FILE"
 show_status
-if KFX_EPUB_FBINK="$FBINK_BIN" "$RUNTIME_DIR/lib/ld-musl-armhf.so.1" \
-    --library-path "$RUNTIME_DIR/lib" \
-    "$RUNTIME_DIR/bin/python3" "$APP_DIR/kfx_epub.py" \
-    --source-dir "$SOURCE_DIR" \
-    --log "$DATA_DIR/kfx-epub.log" \
-    --status "$STATUS_FILE" \
-    "$@" >> "$DATA_DIR/kfx-epub.stdout.log" 2>&1; then
+if KFX_EPUB_FBINK="$FBINK_BIN" run_python "$@" >> "$DATA_DIR/kfx-epub.stdout.log" 2>&1; then
     exit_code=0
 else
     exit_code=$?

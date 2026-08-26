@@ -12,14 +12,16 @@ DeDRM Tools into EPUB 2 files that KOReader can open.
    in `/mnt/us/extensions/kfx-epub/`.
 3. Copy DRM-free KFX-ZIP files to `/mnt/us/dedrm/`, the default DeDRM Tools
    output folder.
-4. In KUAL choose **KFX to EPUB → Convert KFX files**. Each EPUB is created
-   beside its source and can be opened from that folder in KOReader.
+4. In KUAL choose **KFX to EPUB → Convert all KFX files**, or open
+   **Books → Refresh book list**, then reopen KUAL and select one title. The
+   Books list contains every KFX-ZIP file in the source folder; a title with
+   an existing EPUB is safely skipped.
 
 Existing EPUBs are never overwritten. The extension writes its log to
 `/mnt/us/extensions/kfx-epub/data/kfx-epub.log`.
 
 While conversion is running, the extension displays the current file and its
-final converted/skipped/failed summary on the Kindle screen via `eips`. The
+final converted/skipped/failed summary on the Kindle screen via FBInk. The
 same latest message is saved in `/mnt/us/extensions/kfx-epub/data/status.txt`.
 
 ## Development

@@ -39,20 +39,35 @@ export TMPDIR="$DATA_DIR/tmp"
 export LD_LIBRARY_PATH="$RUNTIME_DIR/lib"
 mkdir -p "$TMPDIR"
 
+# Match DeDRM's display path: FBInk draws a clean, legible overlay and does
+# not clear KUAL's framebuffer.  Its eips fallback is deliberately omitted;
+# the older text API cannot reliably erase or space this status display.
+FBINK_BIN=
+for fbink_dir in /var/tmp /mnt/us/koreader /mnt/us/libkh/bin /mnt/us/linkss/bin /mnt/us/linkfonts/bin /mnt/us/usbnet/bin; do
+    if [ -x "$fbink_dir/fbink" ]; then
+        FBINK_BIN="$fbink_dir/fbink"
+        break
+    fi
+done
+
 show_status() {
     [ -s "$STATUS_FILE" ] || return 0
-    message=$(tr '\n' ' ' < "$STATUS_FILE")
-    [ -n "$message" ] || return 0
-    # eips is present on jailbroken Kindle firmware.  Keep KUAL visible and
-    # write just one short status line instead of clearing the whole screen.
-    if command -v eips >/dev/null 2>&1; then
-        eips 0 0 "$message" >/dev/null 2>&1 || true
+    if [ -n "$FBINK_BIN" ]; then
+        # Give KUAL's final update time to settle, as DeDRM does.
+        usleep 150000
+        # Four arguments produce four consecutive, padded lines. Empty lines
+        # ensure that a shorter final status clears the prior display.
+        "$FBINK_BIN" -qpm -y -5 \
+            "$(sed -n '1p' "$STATUS_FILE")" \
+            "$(sed -n '2p' "$STATUS_FILE")" \
+            "$(sed -n '3p' "$STATUS_FILE")" \
+            "$(sed -n '4p' "$STATUS_FILE")" >/dev/null 2>&1 || true
     fi
 }
 
 printf '%s\n' 'KFX to EPUB: starting...' > "$STATUS_FILE"
 show_status
-if KFX_EPUB_EIPS=1 "$RUNTIME_DIR/lib/ld-musl-armhf.so.1" \
+if KFX_EPUB_FBINK="$FBINK_BIN" "$RUNTIME_DIR/lib/ld-musl-armhf.so.1" \
     --library-path "$RUNTIME_DIR/lib" \
     "$RUNTIME_DIR/bin/python3" "$APP_DIR/kfx_epub.py" \
     --source-dir "$SOURCE_DIR" \

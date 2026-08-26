@@ -9,9 +9,7 @@
           "priority": 1,
           "action": "./bin/kfx-epub.sh",
           "params": "convert",
-          "exitmenu": false,
-          "refresh": false,
-          "internal": "status Converting KFX books to EPUB . . ."
+          "exitmenu": true
         }
       ]
     }

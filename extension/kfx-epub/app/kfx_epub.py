@@ -51,11 +51,17 @@ def update_status(message: str) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".kfx-epub-status.", dir=STATUS_PATH.parent)
     try:
         with os.fdopen(fd, "w", encoding="ascii", errors="replace") as status:
-            status.write(message.replace("\n", " ")[:180] + "\n")
+            status.write(message[:360] + "\n")
         os.replace(temporary, STATUS_PATH)
-        if os.environ.get("KFX_EPUB_EIPS") == "1":
+        fbink = os.environ.get("KFX_EPUB_FBINK")
+        if fbink and os.access(fbink, os.X_OK):
+            # This is the same bottom-overlay invocation used by the DeDRM
+            # extension. Separate string arguments are rendered on separate
+            # lines; padding four rows also clears a previous longer status.
+            lines = message.splitlines()[:4]
+            lines.extend([""] * (4 - len(lines)))
             subprocess.run(
-                ["eips", "0", "0", message.replace("\n", " ")[:180]],
+                [fbink, "-qpm", "-y", "-5", *lines],
                 check=False,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -94,19 +100,31 @@ def validate_kfx_zip(source: Path) -> None:
         raise InputError(str(exc)) from exc
 
 
-def convert_one(source: Path) -> str:
+def status_label(name: str, limit: int = 54) -> str:
+    return name if len(name) <= limit else name[: limit - 3] + "..."
+
+
+def convert_one(source: Path, progress: str | None = None) -> str:
+    progress = progress or source.name
+    label = status_label(source.name)
     destination = output_for(source)
     if destination.exists():
         LOG.info("SKIP %s (output already exists: %s)", source.name, destination.name)
         return "skipped"
 
+    update_status(f"{label}\nKFX to EPUB: {progress}\nChecking archive...")
     validate_kfx_zip(source)
     LOG.info("CONVERT %s", source.name)
+    update_status(f"{label}\nKFX to EPUB: {progress}\nReading book data...")
     book = YJ_Book(str(source))
+    update_status(
+        f"{label}\nKFX to EPUB: {progress}\nConverting text, layout, and images..."
+    )
     epub_data = book.convert_to_epub(epub2_desired=True)
     if not epub_data:
         raise RuntimeError("converter returned no EPUB data")
 
+    update_status(f"{label}\nKFX to EPUB: {progress}\nWriting EPUB file...")
     # Keep incomplete output invisible to KOReader and never replace an EPUB
     # created by a concurrent/manual conversion.
     fd, tmp_name = tempfile.mkstemp(prefix=".%s." % destination.name, suffix=".tmp", dir=destination.parent)
@@ -155,6 +173,7 @@ def run_lock(source_dir: Path):
 
 def run(source_dir: Path) -> int:
     source_dir.mkdir(parents=True, exist_ok=True)
+    update_status("KFX to EPUB\nScanning /mnt/us/dedrm for KFX files...")
     files = kfx_zip_files(source_dir)
     if not files:
         LOG.info("No .kfx-zip files in %s", source_dir)
@@ -165,9 +184,9 @@ def run(source_dir: Path) -> int:
     update_status(f"KFX to EPUB: {len(files)} file(s) found")
     with run_lock(source_dir):
         for index, source in enumerate(files, start=1):
-            update_status(f"KFX to EPUB: {index}/{len(files)} {source.name}")
+            progress = f"File {index} of {len(files)}"
             try:
-                counts[convert_one(source)] += 1
+                counts[convert_one(source, progress)] += 1
             except KFXDRMError:
                 counts["failed"] += 1
                 LOG.error("FAILED %s: DRM-protected KFX is not supported", source.name)

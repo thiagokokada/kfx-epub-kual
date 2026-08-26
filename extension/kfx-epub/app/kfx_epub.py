@@ -15,15 +15,8 @@ import tempfile
 import traceback
 import zipfile
 
-# KFX Input stores its pure-Python pypdf dependency in this Calibre-oriented
-# directory. Keep that upstream layout intact rather than copying a second
-# dependency tree or requiring Calibre on the Kindle.
 APP_DIR = Path(__file__).resolve().parent
 CALIBRE_PLUGIN_MODULES = APP_DIR / "kfxlib" / "calibre-plugin-modules"
-if str(CALIBRE_PLUGIN_MODULES) not in sys.path:
-    sys.path.insert(0, str(CALIBRE_PLUGIN_MODULES))
-
-from kfxlib import KFXDRMError, YJ_Book
 
 
 LOG = logging.getLogger("kfx_epub")
@@ -33,6 +26,22 @@ STATUS_PATH: Path | None = None
 
 class InputError(Exception):
     """The input is not a usable DRM-free KFX-ZIP archive."""
+
+
+class DRMProtectedError(Exception):
+    """The selected KFX-ZIP still has DRM protection."""
+
+
+def kfx_converter():
+    """Load the expensive KFX stack only when conversion actually begins."""
+    # KFX Input stores its pure-Python pypdf dependency in this Calibre-oriented
+    # directory. Keep that upstream layout intact rather than copying a second
+    # dependency tree or requiring Calibre on the Kindle.
+    if str(CALIBRE_PLUGIN_MODULES) not in sys.path:
+        sys.path.insert(0, str(CALIBRE_PLUGIN_MODULES))
+    from kfxlib import KFXDRMError, YJ_Book
+
+    return KFXDRMError, YJ_Book
 
 
 def configure_logging(log_path: Path) -> None:
@@ -194,11 +203,15 @@ def convert_one(source: Path, progress: str | None = None) -> str:
     validate_kfx_zip(source)
     LOG.info("CONVERT %s", source.name)
     update_status(f"{label}\nKFX to EPUB: {progress}\nReading book data...")
-    book = YJ_Book(str(source))
-    update_status(
-        f"{label}\nKFX to EPUB: {progress}\nConverting text, layout, and images..."
-    )
-    epub_data = book.convert_to_epub(epub2_desired=True)
+    kfx_drm_error, yj_book = kfx_converter()
+    try:
+        book = yj_book(str(source))
+        update_status(
+            f"{label}\nKFX to EPUB: {progress}\nConverting text, layout, and images..."
+        )
+        epub_data = book.convert_to_epub(epub2_desired=True)
+    except kfx_drm_error as exc:
+        raise DRMProtectedError from exc
     if not epub_data:
         raise RuntimeError("converter returned no EPUB data")
 
@@ -285,7 +298,7 @@ def run(source_dir: Path, source_file: Path | None = None) -> int:
             progress = f"File {index} of {len(files)}"
             try:
                 counts[convert_one(source, progress)] += 1
-            except KFXDRMError:
+            except DRMProtectedError:
                 counts["failed"] += 1
                 LOG.error("FAILED %s: DRM-protected KFX is not supported", source.name)
             except InputError as exc:

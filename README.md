@@ -1,7 +1,7 @@
 # KFX to EPUB for KUAL
 
 An offline KUAL extension that converts DRM-free `*.kfx-zip` files produced by
-DeDRM Tools into EPUB 2 files that KOReader can open.
+DeDRM Tools into EPUB 3 files that KOReader can open.
 
 ## Install and use
 

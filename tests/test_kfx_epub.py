@@ -66,6 +66,16 @@ class KfxEpubTest(unittest.TestCase):
         kfx_epub.output_for(source).write_bytes(b"existing")
         self.assertEqual(kfx_epub.convert_one(source), "skipped")
 
+    def test_conversion_requests_epub3(self):
+        source = self.fixture("book.kfx-zip")
+        book = mock.Mock()
+        book.convert_to_epub.return_value = b"epub"
+
+        with mock.patch("kfx_epub.kfx_converter", return_value=(Exception, lambda _: book)):
+            self.assertEqual(kfx_epub.convert_one(source), "converted")
+
+        book.convert_to_epub.assert_called_once_with(epub2_desired=False)
+
     def test_format_duration_is_compact_and_human_readable(self):
         self.assertEqual(kfx_epub.format_duration(0.4), "0s")
         self.assertEqual(kfx_epub.format_duration(59.6), "1m 0s")

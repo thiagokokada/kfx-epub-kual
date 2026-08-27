@@ -222,7 +222,7 @@ def convert_one(source: Path, progress: str | None = None) -> str:
         update_status(
             f"{label}\nKFX to EPUB: {progress}\nConverting text, layout, and images..."
         )
-        epub_data = book.convert_to_epub(epub2_desired=True)
+        epub_data = book.convert_to_epub(epub2_desired=False)
     except kfx_drm_error as exc:
         raise DRMProtectedError from exc
     if not epub_data:

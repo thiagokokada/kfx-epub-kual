@@ -9,6 +9,8 @@ APP_DIR="$EXTENSION_DIR/app"
 DATA_DIR="$EXTENSION_DIR/data"
 SOURCE_DIR='/mnt/us/dedrm'
 STATUS_FILE="$DATA_DIR/status.txt"
+SETTINGS_DIR='/mnt/us/kfx-epub'
+SETTINGS_FILE="$SETTINGS_DIR/settings.conf"
 
 show_help() {
     cat <<'EOF'
@@ -65,6 +67,31 @@ show_status() {
     fi
 }
 
+load_settings() {
+    EPUB2_DESIRED=0
+    FORCE_COVER=0
+    [ -r "$SETTINGS_FILE" ] || return 0
+    while IFS='=' read -r setting_name setting_value; do
+        case "$setting_name:$setting_value" in
+            EPUB_VERSION:2) EPUB2_DESIRED=1 ;;
+            EPUB_VERSION:3) EPUB2_DESIRED=0 ;;
+            FORCE_COVER:1) FORCE_COVER=1 ;;
+            FORCE_COVER:0) FORCE_COVER=0 ;;
+        esac
+    done < "$SETTINGS_FILE"
+}
+
+save_settings() {
+    mkdir -p "$SETTINGS_DIR"
+    settings_tmp="$SETTINGS_DIR/.settings.conf.$$"
+    umask 077
+    {
+        printf 'EPUB_VERSION=%s\n' "$1"
+        printf 'FORCE_COVER=%s\n' "$2"
+    } > "$settings_tmp"
+    mv "$settings_tmp" "$SETTINGS_FILE"
+}
+
 run_python() {
     # Run as a module so the bundled bytecode entry point is used too.
     "$RUNTIME_DIR/lib/ld-musl-armhf.so.1" \
@@ -76,6 +103,30 @@ run_python() {
         --menu "$EXTENSION_DIR/menu.json" \
         "$@"
 }
+
+# These KUAL settings actions only execute shell code. Python is started later,
+# when a conversion actually needs it.
+case "$1" in
+    set-epub3|set-epub2|enable-force-cover|disable-force-cover)
+        load_settings
+        case "$1" in
+            set-epub3) EPUB2_DESIRED=0 ;;
+            set-epub2) EPUB2_DESIRED=1 ;;
+            enable-force-cover) FORCE_COVER=1 ;;
+            disable-force-cover) FORCE_COVER=0 ;;
+        esac
+        if [ "$EPUB2_DESIRED" = 1 ]; then epub_version=2; else epub_version=3; fi
+        save_settings "$epub_version" "$FORCE_COVER"
+        if [ "$FORCE_COVER" = 1 ]; then cover_setting='add a cover page'; else cover_setting='preserve the book cover'; fi
+        printf 'KFX to EPUB settings saved\nEPUB %s; %s\n' "$epub_version" "$cover_setting" > "$STATUS_FILE"
+        show_status
+        exit 0
+        ;;
+esac
+
+load_settings
+export KFX_EPUB_EPUB2_DESIRED="$EPUB2_DESIRED"
+export KFX_EPUB_FORCE_COVER="$FORCE_COVER"
 
 # This action exits KUAL before generating its menu, so it can safely show the
 # same FBInk progress feedback as a conversion.

@@ -156,6 +156,20 @@ def write_book_menu(source_dir: Path, menu_path: Path) -> int:
                         "exitmenu": True,
                     },
                     {"name": "Books", "priority": 2, "items": book_items},
+                    {
+                        "name": "Settings",
+                        "priority": 3,
+                        "items": [
+                            {"name": "Use EPUB 3 (default)", "priority": 1,
+                             "action": "./bin/kfx-epub.sh", "params": "set-epub3"},
+                            {"name": "Use EPUB 2 (compatibility)", "priority": 2,
+                             "action": "./bin/kfx-epub.sh", "params": "set-epub2"},
+                            {"name": "Preserve book cover (default)", "priority": 3,
+                             "action": "./bin/kfx-epub.sh", "params": "disable-force-cover"},
+                            {"name": "Always add a cover page", "priority": 4,
+                             "action": "./bin/kfx-epub.sh", "params": "enable-force-cover"},
+                        ],
+                    },
                 ],
             }
         ]
@@ -204,6 +218,14 @@ def format_duration(seconds: float) -> str:
     return f"{seconds}s"
 
 
+def conversion_options() -> dict[str, bool]:
+    """Read options selected by the shell-based KUAL settings menu."""
+    return {
+        "epub2_desired": os.environ.get("KFX_EPUB_EPUB2_DESIRED") == "1",
+        "force_cover": os.environ.get("KFX_EPUB_FORCE_COVER") == "1",
+    }
+
+
 def convert_one(source: Path, progress: str | None = None) -> str:
     progress = progress or source.name
     label = status_label(source.name)
@@ -222,7 +244,7 @@ def convert_one(source: Path, progress: str | None = None) -> str:
         update_status(
             f"{label}\nKFX to EPUB: {progress}\nConverting text, layout, and images..."
         )
-        epub_data = book.convert_to_epub(epub2_desired=False)
+        epub_data = book.convert_to_epub(**conversion_options())
     except kfx_drm_error as exc:
         raise DRMProtectedError from exc
     if not epub_data:

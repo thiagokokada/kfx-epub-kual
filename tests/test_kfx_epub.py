@@ -74,7 +74,18 @@ class KfxEpubTest(unittest.TestCase):
         with mock.patch("kfx_epub.kfx_converter", return_value=(Exception, lambda _: book)):
             self.assertEqual(kfx_epub.convert_one(source), "converted")
 
-        book.convert_to_epub.assert_called_once_with(epub2_desired=False)
+        book.convert_to_epub.assert_called_once_with(epub2_desired=False, force_cover=False)
+
+    def test_conversion_options_follow_shell_settings(self):
+        with mock.patch.dict(
+            kfx_epub.os.environ,
+            {"KFX_EPUB_EPUB2_DESIRED": "1", "KFX_EPUB_FORCE_COVER": "1"},
+            clear=False,
+        ):
+            self.assertEqual(
+                kfx_epub.conversion_options(),
+                {"epub2_desired": True, "force_cover": True},
+            )
 
     def test_format_duration_is_compact_and_human_readable(self):
         self.assertEqual(kfx_epub.format_duration(0.4), "0s")
@@ -112,7 +123,8 @@ class KfxEpubTest(unittest.TestCase):
         menu_path = Path(self.tmp.name) / "menu.json"
 
         self.assertEqual(kfx_epub.write_book_menu(self.source_dir, menu_path), 2)
-        books = json.loads(menu_path.read_text(encoding="utf-8"))["items"][0]["items"][1]["items"]
+        menu = json.loads(menu_path.read_text(encoding="utf-8"))
+        books = menu["items"][0]["items"][1]["items"]
 
         self.assertEqual(books[0]["name"], "Refresh book list")
         self.assertTrue(books[0]["exitmenu"])
@@ -122,6 +134,8 @@ class KfxEpubTest(unittest.TestCase):
             "convert-file --source-file " + shlex.quote(str(queued)),
         )
         self.assertEqual(books[2]["name"], "Finished")
+        self.assertEqual(menu["items"][0]["items"][2]["name"], "Settings")
+        self.assertNotIn("exitmenu", menu["items"][0]["items"][2]["items"][0])
 
 
 if __name__ == "__main__":

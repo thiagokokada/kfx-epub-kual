@@ -45,6 +45,13 @@ To convert just one listed book, choose **KFX to EPUB → Books → Refresh book
 list**, reopen KUAL, then select that book from **Books**. Files that already
 have an EPUB are skipped, so existing EPUBs are never overwritten.
 
+### Settings
+
+Choose **KFX to EPUB → Settings** to switch between EPUB 3 (default) and EPUB
+2 compatibility mode, or to force a generated cover page. The settings are
+saved on the Kindle and affect later conversions. Selecting a setting runs only
+the shell wrapper; it does not start Python.
+
 ### If something does not work
 
 - If **KFX to EPUB** is missing from KUAL, reconnect by USB and check that the

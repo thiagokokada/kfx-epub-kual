@@ -23,6 +23,16 @@
               "exitmenu": true
             }
           ]
+        },
+        {
+          "name": "Settings",
+          "priority": 3,
+          "items": [
+            {"name": "Use EPUB 3 (default)", "priority": 1, "action": "./bin/kfx-epub.sh", "params": "set-epub3"},
+            {"name": "Use EPUB 2 (compatibility)", "priority": 2, "action": "./bin/kfx-epub.sh", "params": "set-epub2"},
+            {"name": "Preserve book cover (default)", "priority": 3, "action": "./bin/kfx-epub.sh", "params": "disable-force-cover"},
+            {"name": "Always add a cover page", "priority": 4, "action": "./bin/kfx-epub.sh", "params": "enable-force-cover"}
+          ]
         }
       ]
     }

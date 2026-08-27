@@ -135,7 +135,7 @@ class KfxEpubTest(unittest.TestCase):
         )
         self.assertEqual(books[2]["name"], "Finished")
         self.assertEqual(menu["items"][0]["items"][2]["name"], "Settings")
-        self.assertNotIn("exitmenu", menu["items"][0]["items"][2]["items"][0])
+        self.assertFalse(menu["items"][0]["items"][2]["items"][0]["exitmenu"])
 
 
 if __name__ == "__main__":

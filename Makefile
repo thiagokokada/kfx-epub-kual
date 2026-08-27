@@ -26,8 +26,10 @@ release:
 	cp result/kfx-epub-kual-$(VERSION).zip $(DIST_VERSIONED)
 	cp $(DIST_VERSIONED) $(DIST)
 
-# Deploy only this extension.  The archive is verified before the installed
-# directory is replaced, then removed from the Kindle USB storage.
+# Deploy only this extension. The archive is verified before the installed
+# directory is replaced, then removed from the Kindle USB storage. The book
+# menu is refreshed manually from KUAL so deployment never launches Python on
+# the Kindle.
 deploy: release
 	@test -n "$(KINDLE_HOST)" || { echo "set KINDLE_HOST, e.g. root@kindle.local" >&2; exit 2; }
 	scp $(DIST) $(KINDLE_HOST):$(KINDLE_ARCHIVE)
@@ -38,7 +40,6 @@ deploy: release
 		test -x "$$stage/extensions/kfx-epub/bin/kfx-epub.sh"; \
 		rm -rf "$(KINDLE_EXTENSION_DIR)"; \
 		mv "$$stage/extensions/kfx-epub" "$(KINDLE_EXTENSION_DIR)"; \
-		"$(KINDLE_EXTENSION_DIR)/bin/kfx-epub.sh" refresh-menu; \
 		rm -rf "$$stage" "$(KINDLE_ARCHIVE)"'
 
 clean:

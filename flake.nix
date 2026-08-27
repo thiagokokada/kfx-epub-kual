@@ -86,7 +86,10 @@
         pname = "kfx-epub-kual";
         inherit version;
         src = self;
-        nativeBuildInputs = [ hostPkgs.python3 hostPkgs.zip ];
+        # Compile the app with the same CPython minor version as the bundled
+        # ARM runtime.  Bytecode is architecture-independent, but its magic
+        # number is not compatible across Python minor versions.
+        nativeBuildInputs = [ hostPkgs.python311 hostPkgs.zip ];
         # The repository Makefile's default target enters a development shell;
         # it is not the build phase for this archive derivation.
         buildPhase = ":";
@@ -96,6 +99,16 @@
           cp -a extension/kfx-epub/. "$extension/"
           substituteInPlace "$extension/config.xml" --replace-fail '@VERSION@' '${version}'
           chmod 0755 "$extension/bin/kfx-epub.sh"
+          # The Kindle cannot write bytecode into a freshly unpacked extension
+          # reliably, and parsing the vendored Python modules is noticeable at
+          # startup. Compile to adjacent, legacy .pyc files: unlike
+          # __pycache__ entries, these are importable after the .py sources
+          # have been removed. Hash-based caches are independent of ZIP
+          # extraction timestamps.
+          rm -rf "$extension/app/bs4/tests"
+          ${hostPkgs.python311}/bin/python3.11 -m compileall -q \
+            -b --invalidation-mode unchecked-hash "$extension/app"
+          find "$extension/app" -type f -name '*.py' -delete
           rm -rf "$extension/runtime"
           cp -a ${self.packages.${system}.kfx-epub-runtime} "$extension/runtime"
           mkdir -p $out

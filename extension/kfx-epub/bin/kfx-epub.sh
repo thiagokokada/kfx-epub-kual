@@ -66,9 +66,10 @@ show_status() {
 }
 
 run_python() {
+    # Run as a module so the bundled bytecode entry point is used too.
     "$RUNTIME_DIR/lib/ld-musl-armhf.so.1" \
         --library-path "$RUNTIME_DIR/lib" \
-        "$RUNTIME_DIR/bin/python3" "$APP_DIR/kfx_epub.py" \
+        "$RUNTIME_DIR/bin/python3" -m kfx_epub \
         --source-dir "$SOURCE_DIR" \
         --log "$DATA_DIR/kfx-epub.log" \
         --status "$STATUS_FILE" \

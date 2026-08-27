@@ -54,7 +54,8 @@ have an EPUB are skipped, so existing EPUBs are never overwritten.
   folder.
 - The last progress or error message is saved in
   `extensions/kfx-epub/data/status.txt`; a more detailed log is in
-  `extensions/kfx-epub/data/kfx-epub.log`.
+  `extensions/kfx-epub/data/kfx-epub.log`. After a batch finishes, the status
+  also lists each converted book's duration in file order.
 
 ## Development
 

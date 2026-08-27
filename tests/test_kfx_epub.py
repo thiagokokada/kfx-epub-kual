@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shlex
 import unittest
+from unittest import mock
 import zipfile
 
 import kfx_epub
@@ -64,6 +65,29 @@ class KfxEpubTest(unittest.TestCase):
         source = self.fixture("Already there.kfx-zip")
         kfx_epub.output_for(source).write_bytes(b"existing")
         self.assertEqual(kfx_epub.convert_one(source), "skipped")
+
+    def test_format_duration_is_compact_and_human_readable(self):
+        self.assertEqual(kfx_epub.format_duration(0.4), "0s")
+        self.assertEqual(kfx_epub.format_duration(59.6), "1m 0s")
+        self.assertEqual(kfx_epub.format_duration(125), "2m 5s")
+        self.assertEqual(kfx_epub.format_duration(3661), "1h 1m")
+
+    def test_final_status_lists_each_converted_book_duration_in_file_order(self):
+        self.fixture("First.kfx-zip")
+        self.fixture("Second.kfx-zip")
+        status_path = Path(self.tmp.name) / "status.txt"
+        previous_status_path = kfx_epub.STATUS_PATH
+        kfx_epub.STATUS_PATH = status_path
+        try:
+            with (
+                mock.patch("kfx_epub.convert_one", side_effect=["converted", "converted"]),
+                mock.patch("kfx_epub.time.monotonic", side_effect=[10, 11.2, 20, 85]),
+            ):
+                self.assertEqual(kfx_epub.run(self.source_dir), 0)
+        finally:
+            kfx_epub.STATUS_PATH = previous_status_path
+
+        self.assertIn("Conversion times (file order): 1s, 1m 5s", status_path.read_text())
 
     def test_lock_prevents_a_second_run(self):
         with kfx_epub.run_lock(self.source_dir):

@@ -12,6 +12,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import zipfile
 
@@ -191,6 +192,18 @@ def status_label(name: str, limit: int = 54) -> str:
     return name if len(name) <= limit else name[: limit - 3] + "..."
 
 
+def format_duration(seconds: float) -> str:
+    """Format a duration compactly enough for the Kindle status overlay."""
+    total_seconds = max(0, int(round(seconds)))
+    hours, remainder = divmod(total_seconds, 60 * 60)
+    minutes, seconds = divmod(remainder, 60)
+    if hours:
+        return f"{hours}h {minutes}m"
+    if minutes:
+        return f"{minutes}m {seconds}s"
+    return f"{seconds}s"
+
+
 def convert_one(source: Path, progress: str | None = None) -> str:
     progress = progress or source.name
     label = status_label(source.name)
@@ -292,12 +305,19 @@ def run(source_dir: Path, source_file: Path | None = None) -> int:
         return 0
 
     counts = {"converted": 0, "skipped": 0, "failed": 0}
+    conversion_times: list[str] = []
     update_status(f"KFX to EPUB: {len(files)} file(s) found")
     with run_lock(source_dir):
         for index, source in enumerate(files, start=1):
             progress = f"File {index} of {len(files)}"
+            started_at = time.monotonic()
             try:
-                counts[convert_one(source, progress)] += 1
+                outcome = convert_one(source, progress)
+                counts[outcome] += 1
+                if outcome == "converted":
+                    duration = format_duration(time.monotonic() - started_at)
+                    conversion_times.append(duration)
+                    LOG.info("TIME %s converted in %s", source.name, duration)
             except DRMProtectedError:
                 counts["failed"] += 1
                 LOG.error("FAILED %s: DRM-protected KFX is not supported", source.name)
@@ -318,6 +338,11 @@ def run(source_dir: Path, source_file: Path | None = None) -> int:
     update_status(
         "KFX to EPUB complete: "
         f"{counts['converted']} converted, {counts['skipped']} skipped, {counts['failed']} failed"
+        + (
+            "\nConversion times (file order): " + ", ".join(conversion_times)
+            if conversion_times
+            else ""
+        )
     )
     return 1 if counts["failed"] else 0
 
